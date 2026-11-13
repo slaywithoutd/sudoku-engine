@@ -2,13 +2,15 @@
 
 Status: **proposed, not approved.** Drafted 2026-11-13 from two user requests of the same day: "learn from chess.com's UI, its design is very well made and its UX is perfect; find what we can adopt in the Sudoku engine", then "adapt the move analysis panel, where it explains what you should have played on that move, to Sudoku, also for the Solver". Covers the five items the user picked from the first survey plus the analysis panel.
 
+Decided so far: **§7.1, on 2026-11-13: D043 is to be changed for classic puzzles only** (the entry is applied at merge, §9), so hints during play (§4.4, task D1) are in scope for classic puzzles and stay in M6 for variants. The other questions of §7 are open, and the proposal as a whole is not approved.
+
 Related: [D043](../decisions.md) (gameplay hints follow variant solving), [D105](../decisions.md) and the [technique selection proposal](2026-10-22-technique-selection-and-solve-views.md) (one Solve view), [D106](../decisions.md) and the [training puzzles spec](2026-11-10-training-puzzles.md), [roadmap](../roadmap.md) (M6 gameplay hints), [UX overhaul](../ux-overhaul-2026-09-16.md).
 
 ## 1. Objective
 
 Adopt the interaction structure of chess.com, not its look, where it fits a Sudoku app built around a checked deduction engine:
 
-1. **A step card**: one panel that says, for one moment of a puzzle, what happened, what the engine found there and why, revealed in levels. Used in the Solver, in Train, in a review after a game and, if approved, for hints.
+1. **A step card**: one panel that says, for one moment of a puzzle, what happened, what the engine found there and why, revealed in levels. Used in the Solver, in Train, in a review after a game and, on classic puzzles, for hints (§7.1).
 2. **Result feedback on the board and a fixed primary action**: the outcome marked on the cell, one primary button in a fixed place whose label and colour carry the outcome.
 3. **Graduated hints during play**: where first, then what, then the answer.
 4. **Assists chosen per game**: a mode picked when a game starts, not only global settings.
@@ -48,7 +50,7 @@ Observed 2026-11-13 in the in-app browser, as a guest, at 1366×800: home, Play 
 | The solver takes `givens` only; there is no run from a player state. Passing the player's correct placed digits as givens gives the position at that moment. There is no "stop when cell X is placed" option; runs can be cancelled. | `web/src/solver/classic-run.ts:263`, `:431`; `web/src/app/solver-controller.ts` | Review and hints reuse `solveClassic` and cancel the run once the wanted placement appears; no algorithm change. |
 | A play session must point to a puzzle in the library (`requireValid(... Object.hasOwn(puzzles, key))`). | `web/src/domain/backup.ts:355` | A built-in puzzle must be copied into the library before it is played (§4.7). |
 | There is no production puzzle generator. Train's 500 positions come from 368 generated puzzles built offline under `up-to-wings-fish@1` (D106). A new user's Play leads to "No puzzles yet". | `web/tests/solver/bench/`, `web/src/ui/library.ts:81` | A starter set is shipped as data, like the Train pack (§5.5). |
-| D043: gameplay hints, including "next-step explanations", "correction tools" and the "response to player contradictions" of M6, follow variant solving (M6 after M5). | `docs/decisions.md` D043, roadmap M6 | Hints during play (§4.4) need that decision changed; the Solver card and Train do not. |
+| D043: gameplay hints, including "next-step explanations", "correction tools" and the "response to player contradictions" of M6, follow variant solving (M6 after M5). | `docs/decisions.md` D043, roadmap M6 | Hints during play (§4.4) need that decision changed, and the user decided on 2026-11-13 to change it for classic puzzles (§7.1); the Solver card and Train never needed it. |
 
 ## 4. Behaviour
 
@@ -108,9 +110,9 @@ No "brilliant / best / blunder" scale: the app cannot know which reasoning the p
 
 The analysis uses the correct placed digits only. Player notes, which may be wrong, are never input to the engine. A position that still holds an uncorrected wrong digit is analysed without it, and the card says so.
 
-### 4.4 Graduated hints during play (needs D043 changed)
+### 4.4 Graduated hints during play (classic puzzles; D043 changed by §7.1)
 
-A Hint button in the play panel. The first press runs Explain once from the current correct placed digits, until its first placement, and keeps that path until the board changes; each press opens the step card one level higher: where, what, all. At level 3, **Apply** places that digit as one undoable edit labelled `hint`; elimination steps on the path are shown on the overlay and in the text, and applying them to the player's notes is not offered, since the player's notes and the engine's candidates are different things. If the board holds a wrong digit, the first press says so ("A digit on the board is not the solution's") and offers to mark it, instead of explaining from a contradictory position; this is one of the "correction tools" D043 deferred. Hints are counted on the game and shown in the summary and the review.
+A Hint button in the play panel. The first press runs Explain once from the current correct placed digits, until its first placement, and keeps that path until the board changes; each press opens the step card one level higher: where, what, all. At level 3, **Apply** places that digit as one undoable edit labelled `hint`; elimination steps on the path are shown on the overlay and in the text, and applying them to the player's notes is not offered, since the player's notes and the engine's candidates are different things. If the board holds a wrong digit, the first press says so ("A digit on the board is not the solution's") and offers to mark it, instead of explaining from a contradictory position; this is one of the "correction tools" D043 deferred. The Hint button is shown on classic puzzles only; on a variant game it stays absent until M6. Hints are counted on the game and shown in the summary and the review.
 
 ### 4.5 Result feedback and the fixed primary action
 
@@ -178,13 +180,13 @@ Each task ends with its own checks and one commit, as the other milestones do. G
 | B2 | Play completion summary with Review and Next puzzle; Try again from a key moment. | Playwright: solving a puzzle shows the summary with Review as the primary action; Next puzzle follows the rule of §4.5; Try again opens the moment's position and records nothing. |
 | C1 | Assist modes per game, stored on the game; format migration. | Unit tests: a previous-version library and backup load with Custom from the current settings; after the first placement a switch cannot move towards less help; Playwright: Hard hides conflicts and blocks Check until the board is full. |
 | C2 | Starter set, `Puzzle.origin`, "Play a puzzle now". | Same seeds give a byte-identical pack; for every puzzle the oracle confirms a unique solution and its trace's highest tier equals its level with no flagged step; Playwright: from an empty library one click opens a game, and choosing the same starter puzzle again reopens it. |
-| D1 | Graduated hints during play (only if §7.1 is approved). | Playwright: three presses go where → what → all with one solver run; Apply is one undo step labelled `hint` and only places a digit; with a wrong digit on the board the first press reports it and does not explain; hints appear in the summary and the review. |
+| D1 | Graduated hints during play, classic puzzles only (§7.1, decided). | Playwright: three presses go where → what → all with one solver run; Apply is one undo step labelled `hint` and only places a digit; with a wrong digit on the board the first press reports it and does not explain; hints appear in the summary and the review. |
 
 ## 7. Decisions for the user
 
 | # | Question | Recommended | Alternative |
 | --- | --- | --- | --- |
-| 7.1 | Hints during play (§4.4) contradict D043, which defers next-step explanations, correction tools and the response to player contradictions until after variant solving. Change D043? | Yes, for classic puzzles only, as D1 at the end of this work. The engine and the step card exist; waiting for M5 delays the feature players expect first. | Keep D043: D1 moves to M6 and everything else here goes ahead. |
+| 7.1 | Hints during play (§4.4) contradict D043, which defers next-step hints, reveal and correction tools until variant solving is complete (the roadmap's M6 row adds next-step explanations and the response to player contradictions). Change D043? | **Decided by the user on 2026-11-13: yes, for classic puzzles only**, as D1 at the end of this work. Hints on variant puzzles stay in M6. The answer covers hints only: D043's candidate fill stays deferred, and the Check puzzle and Mark correct digits of §4.6 are the controls that already ship, not new solver-backed tools. | (Not chosen) Keep D043: D1 moves to M6. |
 | 7.2 | Is a review after a solved game a "next-step explanation" under D043? | No: it runs after the game ends and changes nothing in it, like Train's explanation after the answer (D106 §7.2). | Yes: B1–B2 also wait for M6. |
 | 7.3 | Where in the sequence? | Now, before M3. The engine change is one field on the step event (§5.1) and cancelling a run; A1–A4 polish screens that exist. | After M3, or after M5 with M6. |
 | 7.4 | Assist modes (§4.6): three named modes plus Custom; after the first placement a switch only moves towards more help. | As written. | Keep global settings only and drop C1. |
@@ -207,7 +209,7 @@ Each task ends with its own checks and one commit, as the other milestones do. G
 
 No `D` number is assigned in this draft. Per the git workflow, the next free number is read from `docs/decisions.md` on `master` at merge time (D106 is the last one on 2026-11-13).
 
-- **Decision entry** (new `D<n>`): "Adopt a step card with three reveal levels for the Solver, Train and a review after a game; on-board result marks with a fixed primary action; assist modes per game; a built-in starter set. [Outcome of §7.1 on hints during play; if approved, D043 is superseded for classic puzzles.]" Source: this proposal and the user requests of 2026-11-13.
-- **D043**, if §7.1 is approved: status "superseded for classic puzzles by D<n>".
-- **Roadmap row** in the place §7.3 decides: "Step analysis and play feedback | Step card, Solver Try it first, Train feedback, review, assist modes, starter set[, hints]. | Acceptance of the approved groups in §6. | This spec under D<n>."
+- **Decision entry** (new `D<n>`): "Adopt a step card with three reveal levels for the Solver, Train and a review after a game; on-board result marks with a fixed primary action; assist modes per game; a built-in starter set. Graduated hints during play on classic puzzles (§7.1, decided 2026-11-13); D043 is superseded for classic puzzles and still holds for variants." Source: this proposal and the user requests of 2026-11-13.
+- **D043** (§7.1 decided 2026-11-13): status "superseded for classic puzzles by D<n>; still holds for variant puzzles (M6)".
+- **Roadmap row** in the place §7.3 decides: "Step analysis and play feedback | Step card, Solver Try it first, Train feedback, review, assist modes, starter set, hints on classic puzzles. | Acceptance of the approved groups in §6. | This spec under D<n>."
 - **README index** line under the specs, linking this document.
